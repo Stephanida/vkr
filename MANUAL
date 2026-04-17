@@ -1,0 +1,99 @@
+ САМ ПРОЕКТ
+cd "/Users/stefanidaorlova/Desktop/all_nir/®вЃ£"
+bash
+
+РАСПАКОВКА
+tar -xf backend-service.tar.gz backend-service/deploy-prod/.env backend-service/deploy-prod/prometheus backend-service/deploy-prod/grafana
+cp -f backend-service/deploy-prod/.env ./.env
+cp -Rf backend-service/deploy-prod/prometheus ./prometheus
+cp -Rf backend-service/deploy-prod/grafana ./grafana
+bash
+
+ЭТО КАРОЧЕ НАДО ЧТОБЫ СЕТЬ ДОКЕР РАБОАТАЛА
+docker network create sqli_lab 2>/dev/null || true
+bash
+
+ОБЯЗАТЕЛЬНО НУЖНО СОБРАТЬ ОБРАЗЫ
+tar -xf backend-service.tar.gz
+cd backend-service
+tar -xf static.tar.gz
+docker build -t sqli-lab-backend:latest -f docker/Dockerfile . --no-cache
+cd ..
+
+tar -xf deploy-service.tar.gz
+cd deploy-service
+docker build -t sqli-lab-deploy-service:latest -f docker/Dockerfile . --no-cache
+cd ..
+
+tar -xf watcher-service.tar.gz
+cd watcher-service
+docker build -t sqli-lab-watcher:latest -f docker/Dockerfile . --no-cache
+cd ..
+bash
+
+ЭТОТ СКРИПТ МНЕ НАВАЙБКОДИЛ ГПТ - ХЗ ЧТО ЭТО НО ВРОДЕ РАБОЧИЙ
+for project in pharmacy carshop clotheshop delivery cigarshop yachtshop jetshop constructshop course_work guineapig treeshop; do
+  tar -xf "dvwa-${project}.tar.gz"
+  dir="dvwa-${project}"
+  app_dir="${project}-app"
+  back_dir="${project}-back"
+  [ "$project" = "course_work" ] && app_dir="course_work-app" && back_dir="course_work-back"
+  docker build -t "dvwa-${project}-front:latest" -f "${dir}/${app_dir}/Dockerfile.frontend" "${dir}/${app_dir}" --no-cache
+  docker build -t "dvwa-${project}-back:latest" -f "${dir}/${back_dir}/Dockerfile.backend" "${dir}/${back_dir}" --no-cache
+done
+bash
+
+Из-за имени папки всегда указывай -p sqli_lab
+docker compose -p sqli_lab -f docker-compose-prod.yml up -d
+bash
+
+Проверочка что у Стефочки все работает
+docker compose -p sqli_lab -f docker-compose-prod.yml ps
+curl -I http://localhost/
+curl -I http://localhost/monitoring
+bash
+
+полезная темка НО У ТЕБЯ десктоп
+docker compose -p sqli_lab -f docker-compose-prod.yml logs -f
+docker compose -p sqli_lab -f docker-compose-prod.yml restart
+docker compose -p sqli_lab -f docker-compose-prod.yml down
+
+
+
+
+КАК РАБОАТЬ С ЭТОЙ ТЕМКОЙ 
+
+
+http://localhost/labs/
+admin@admin.com - логин
+admin - пароль
+
+http://localhost/monitoring
+от графаны
+admin
+adminadmin
+
+
+как быстро сдалть флаг 
+UUID="763d0b61-3830-4ea5-8e2b-f0aaa167efd6"
+DB="${UUID//-/_}"
+
+# какие таблицы содержат поле secret
+docker compose -p sqli_lab -f docker-compose-prod.yml exec -T postgres \
+psql -U sqli_user -d "$DB" -c \
+"select table_name from information_schema.columns where table_schema='public' and column_name='secret' order by table_name;"
+
+# достать все куски флага
+docker compose -p sqli_lab -f docker-compose-prod.yml exec -T postgres \
+psql -U sqli_user -d "$DB" -c \
+"select 'cigar_categories' as t, secret from cigar_categories where secret like 'ibks%'
+ union all select 'cigars', secret from cigars where secret like 'ibks%'
+ union all select 'favorite_cigars', secret from favorite_cigars where secret like 'ibks%'
+ union all select 'orders', secret from orders where secret like 'ibks%'
+ union all select 'payments', secret from payments where secret like 'ibks%'
+ union all select 'price_history', secret from price_history where secret like 'ibks%'
+ union all select 'reviews', secret from reviews where secret like 'ibks%'
+ union all select 'shipping_addresses', secret from shipping_addresses where secret like 'ibks%'
+ union all select 'user_personal_info', secret from user_personal_info where secret like 'ibks%';"
+Склеиваешь по порядку: A + B + C
+Отправляешь: secret_ABC

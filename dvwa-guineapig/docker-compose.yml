@@ -1,0 +1,46 @@
+# файл должен генерироваться автоматически из docker-compose.yml.j2
+version: '3.8'
+
+services:
+
+  # Backend (привязка через uuid)
+  backend:
+    build:
+      context: guineapig-back
+      dockerfile: Dockerfile.backend
+    container_name: "4bc3bedb-5d3d-44d6-949f-a7c488f4ba76-back"
+    restart: always
+    networks:
+      - sqli_lab
+    environment:
+      REACT_APP_BACKEND_URL: /away/4bc3bedb-5d3d-44d6-949f-a7c488f4ba76/api
+      REACT_APP_PREFIX: /away/4bc3bedb-5d3d-44d6-949f-a7c488f4ba76
+      PUBLIC_URL: /away/4bc3bedb-5d3d-44d6-949f-a7c488f4ba76
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.4bc3bedb-5d3d-44d6-949f-a7c488f4ba76-back.rule=PathPrefix(`/away/4bc3bedb-5d3d-44d6-949f-a7c488f4ba76/api`)"
+      - "traefik.http.services.4bc3bedb-5d3d-44d6-949f-a7c488f4ba76-back.loadbalancer.server.port=5000"
+
+  # Frontend (привязка через uuid)
+  frontend:
+    build:
+      context: guineapig-app
+      dockerfile: Dockerfile.frontend
+    container_name: "4bc3bedb-5d3d-44d6-949f-a7c488f4ba76-front"
+    restart: always
+    networks:
+      - sqli_lab
+    environment:
+      REACT_APP_BACKEND_URL: /away/4bc3bedb-5d3d-44d6-949f-a7c488f4ba76/api
+      REACT_APP_PREFIX: /away/4bc3bedb-5d3d-44d6-949f-a7c488f4ba76
+      PUBLIC_URL: /away/4bc3bedb-5d3d-44d6-949f-a7c488f4ba76
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.4bc3bedb-5d3d-44d6-949f-a7c488f4ba76-front.rule=PathPrefix(`/away/4bc3bedb-5d3d-44d6-949f-a7c488f4ba76`)"
+      - "traefik.http.services.4bc3bedb-5d3d-44d6-949f-a7c488f4ba76-front.loadbalancer.server.port=3000"
+
+
+
+networks:
+  sqli_lab:
+    external: true
